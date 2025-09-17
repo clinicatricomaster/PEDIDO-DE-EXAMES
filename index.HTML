@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tricomaster - Pedido de Exames</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+    <style>
+        html, body { height: 100%; overflow: hidden; }
+        body { font-family: 'Inter', sans-serif; }
+        .bg-verde-profundo { background-color: rgb(1, 52, 37); }
+        .text-verde-profundo { color: rgb(1, 52, 37); }
+        .text-dourado { color: #c5a365; }
+        .bg-dourado { background-color: #c5a365; }
+        .hover\:bg-dourado-darker:hover { background-color: #b3945a; }
+        .sidebar-active-link { background-color: #c5a365; color: rgb(1, 52, 37); }
+        .card { background-color: #FFFFFF; border-radius: 0.75rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1); }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        @media print {
+            body > *:not(#print-container) { display: none !important; }
+            #print-container, #print-container * { visibility: visible !important; }
+            #print-container { display: block !important; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+        }
+    </style>
+</head>
+<body class="flex h-screen bg-gray-100">
+    
+    <aside class="w-64 bg-verde-profundo text-white flex flex-col justify-between py-6 px-4 no-print flex-shrink-0">
+        <div>
+            <div class="flex items-center mb-8">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#c5a365" stroke-width="2"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v18"/><path d="M14 11h.5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H14c-1.1 0-2-.9-2-2v-3c0-1.1.9-2 2-2Z"/><path d="M10 11H9.5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2H10c1.1 0 2-.9 2-2v-3c0-1.1-.9-2-2-2Z"/><path d="M12 2v10"/></svg>
+                <h1 class="text-xl font-bold ml-2 text-dourado">Tricomaster</h1>
+            </div>
+            <nav class="space-y-2">
+                <button onclick="showSection('novo-pedido', this)" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-dourado hover:text-verde-profundo transition-colors duration-200">
+                    <p class="font-medium text-sm">Novo Pedido</p>
+                </button>
+                <button onclick="showSection('modelos-pedidos', this)" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-dourado hover:text-verde-profundo transition-colors duration-200">
+                    <p class="font-medium text-sm">Modelos</p>
+                </button>
+                <button onclick="showSection('gerenciar-exames', this)" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-dourado hover:text-verde-profundo transition-colors duration-200">
+                    <p class="font-medium text-sm">Exames</p>
+                </button>
+                <button onclick="showSection('gerenciar-medicos', this)" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-dourado hover:text-verde-profundo transition-colors duration-200">
+                    <p class="font-medium text-sm">Médicos</p>
+                </button>
+                <button onclick="showSection('configuracoes', this)" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-dourado hover:text-verde-profundo transition-colors duration-200">
+                    <p class="font-medium text-sm">Configurações</p>
+                </button>
+                <button onclick="showSection('backup', this)" class="nav-btn w-full flex items-center p-3 rounded-lg hover:bg-dourado hover:text-verde-profundo transition-colors duration-200">
+                    <p class="font-medium text-sm">Backup</p>
+                </button>
+            </nav>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col">
+        <header class="bg-gray-300 p-6 sticky top-0 z-10 no-print flex-shrink-0">
+            <h2 id="page-title" class="text-xl font-bold text-black"></h2>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-6">
+            <div id="novo-pedido" class="section fade-in">
+                <div class="card p-6 max-w-4xl mx-auto">
+                    <h3 class="text-xl font-bold text-gray-900 mb-6">Informações do Pedido</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Paciente</label>
+                            <input type="text" id="paciente-nome" placeholder="Nome do Paciente" class="w-full p-3 border border-gray-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Data</label>
+                            <input type="date" id="data-pedido" class="w-full p-3 border border-gray-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Validade</label>
+                            <select id="validade-pedido" class="w-full p-3 border border-gray-300 rounded-lg">
+                                <option value="30 dias">30 dias</option>
+                                <option value="60 dias">60 dias</option>
+                                <option value="90 dias">90 dias</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Médico</label>
+                            <select id="medico-select" class="w-full p-3 border border-gray-300 rounded-lg"></select>
+                        </div>
+                        <div class="md:col-span-2">
+                             <label class="block text-sm font-medium text-gray-600 mb-1">Observações</label>
+                             <textarea id="observacoes-pedido" rows="2" placeholder="Observações gerais sobre o pedido..." class="w-full p-3 border border-gray-300 rounded-lg"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="p-4 border border-gray-200 rounded-lg">
+                        <h4 class="text-lg font-bold text-gray-900 mb-4">Exames Solicitados</h4>
+                        <div class="flex items-center space-x-2 mb-4">
+                            <select id="exame-select" class="flex-1 p-3 border border-gray-300 rounded-lg"></select>
+                            <button onclick="adicionarExame()" class="bg-dourado text-verde-profundo font-semibold py-3 px-5 rounded-lg hover:bg-dourado-darker">Adicionar</button>
+                        </div>
+                        <div id="exames-selecionados" class="space-y-3"></div>
+                    </div>
+
+                     <div class="flex flex-col md:flex-row space-y-2 md:space-y-0 md:space-x-4 mt-6">
+                        <button onclick="imprimirPedido()" class="flex-1 bg-verde-profundo text-white font-semibold py-3 px-6 rounded-lg hover:bg-gray-700 order-1">Imprimir</button>
+                        <button onclick="salvarComoModelo()" class="flex-1 bg-dourado text-verde-profundo font-semibold py-3 px-6 rounded-lg hover:bg-dourado-darker order-2">Salvar Modelo</button>
+                        <button onclick="limparFormulario()" class="flex-1 bg-gray-300 text-gray-800 font-semibold py-3 px-6 rounded-lg hover:bg-gray-400 order-3">Limpar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="modelos-pedidos" class="section hidden fade-in"></div>
+            <div id="gerenciar-exames" class="section hidden fade-in"></div>
+            <div id="gerenciar-medicos" class="section hidden fade-in"></div>
+            <div id="configuracoes" class="section hidden fade-in"></div>
+            <div id="backup" class="section hidden fade-in"></div>
+        </div>
+    </main>
+    
+    <div id="print-container" class="hidden"></div>
+
+    <div id="generic-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50 p-4 no-print">
+        <div class="card p-6 max-w-md w-full">
+            <h3 id="modal-title" class="text-lg font-semibold text-gray-900 mb-4"></h3>
+            <div id="modal-body" class="space-y-4"></div>
+            <div class="flex space-x-3 mt-6">
+                <button id="modal-save-btn" class="flex-1 bg-verde-profundo text-white py-2 rounded-lg hover:bg-gray-700">Salvar</button>
+                <button onclick="closeModal()" class="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // SCRIPT INICIA AQUI -> A CONFIGURAÇÃO ABAIXO DEVE ESTAR PERFEITA
+        const firebaseConfig = {
+          apiKey: "AIzaSyC5dU8J88RRetxOI_E2BKHXw6Qz5ouX640",
+          authDomain: "gerenciador-nf-adce4.firebaseapp.com",
+          projectId: "gerenciador-nf-adce4",
+          storageBucket: "gerenciador-nf-adce4.firebasestorage.app",
+          messagingSenderId: "133335508527",
+          appId: "1:133335508527:web:b8865a854d0d016468c8da"
+        };
+        // <- A CONFIGURAÇÃO TERMINA AQUI. NÃO APAGUE O "};"
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let medicos = [], exames = [], modelos = [];
+        let examesSelecionados = [];
+        let clinicaInfo = {}, logoUrl = null;
+
+        function showSection(sectionId, btn) {
+            document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(sectionId).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('sidebar-active-link'));
+            if(btn) btn.classList.add('sidebar-active-link');
+            
+            const titles = {
+                'novo-pedido': 'Novo Pedido de Exame', 'modelos-pedidos': 'Modelos de Pedidos',
+                'gerenciar-exames': 'Gerenciar Exames', 'gerenciar-medicos': 'Gerenciar Médicos',
+                'configuracoes': 'Configurações da Clínica', 'backup': 'Backup e Restauração'
+            };
+            document.getElementById('page-title').textContent = titles[sectionId];
+            
+            if(sectionId === 'gerenciar-exames') renderManagementUI('exames');
+            if(sectionId === 'gerenciar-medicos') renderManagementUI('medicos');
+            if(sectionId === 'modelos-pedidos') renderModelosUI();
+            if(sectionId === 'configuracoes') renderConfiguracoesUI();
+            if(sectionId === 'backup') renderBackupUI();
+        }
+
+        function closeModal() { document.getElementById('generic-modal').classList.add('hidden'); }
+
+        function renderManagementUI(type) {
+            const container = document.getElementById(`gerenciar-${type}`);
+            const typeCapitalized = type === 'medicos' ? 'Médicos' : 'Exames';
+            container.innerHTML = `
+                <div class="card p-6 max-w-4xl mx-auto">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-semibold">Gerenciar ${typeCapitalized}</h2>
+                        <button onclick="openModalForNew('${type}')" class="bg-verde-profundo text-white px-4 py-2 rounded-lg hover:bg-gray-700">+ Novo</button>
+                    </div>
+                    <div id="lista-${type}" class="space-y-2">Carregando...</div>
+                </div>`;
+            if (type === 'medicos') carregarListaMedicos();
+            if (type === 'exames') carregarListaExames();
+        }
+
+        function renderModelosUI() {
+            const container = document.getElementById('modelos-pedidos');
+            container.innerHTML = `
+                <div class="card p-6 max-w-4xl mx-auto">
+                    <h2 class="text-xl font-semibold mb-6">Modelos de Pedido</h2>
+                    <div id="lista-modelos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">Carregando...</div>
+                </div>`;
+            carregarListaModelos();
+        }
+        
+        function renderConfiguracoesUI() {
+             document.getElementById('configuracoes').innerHTML = `
+                <div class="card p-6 max-w-4xl mx-auto">
+                    <h2 class="text-xl font-semibold text-gray-900 mb-6">Configurações</h2>
+                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                         <div class="border rounded-lg p-6">
+                             <h3 class="text-lg font-medium mb-4">Informações da Clínica</h3>
+                             <div class="space-y-4">
+                                 <input type="text" id="clinica-nome" placeholder="Nome da Clínica" class="w-full p-2 border rounded-lg">
+                                 <input type="text" id="clinica-end1" placeholder="Endereço 1" class="w-full p-2 border rounded-lg">
+                                 <input type="text" id="clinica-end2" placeholder="Endereço 2" class="w-full p-2 border rounded-lg">
+                                 <input type="text" id="clinica-tel" placeholder="Telefone" class="w-full p-2 border rounded-lg">
+                                 <input type="text" id="clinica-wpp" placeholder="WhatsApp" class="w-full p-2 border rounded-lg">
+                                 <button onclick="salvarClinicaInfo()" class="w-full bg-verde-profundo text-white py-2 rounded-lg hover:bg-gray-700">Salvar Informações</button>
+                             </div>
+                         </div>
+                         <div class="border rounded-lg p-6">
+                              <h3 class="text-lg font-medium mb-4">Logo da Clínica</h3>
+                              <input type="text" id="logo-url" placeholder="URL da imagem do logo" class="w-full p-2 border rounded-lg mb-2">
+                              <button onclick="salvarLogoUrl()" class="w-full bg-dourado text-verde-profundo py-2 rounded-lg mb-4 hover:bg-dourado-darker">Salvar Logo</button>
+                              <div id="logo-preview" class="p-4 border bg-gray-50 min-h-24 flex items-center justify-center rounded-lg"></div>
+                         </div>
+                     </div>
+                </div>`;
+            loadClinicaInfoToForm();
+            loadLogoToForm();
+        }
+
+        function renderBackupUI() {
+            document.getElementById('backup').innerHTML = `
+             <div class="card p-6 max-w-4xl mx-auto">
+                 <h2 class="text-xl font-semibold text-gray-900 mb-6">Backup e Restauração</h2>
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                     <div class="border rounded-lg p-6">
+                         <h3 class="text-lg font-medium mb-4">Fazer Backup</h3>
+                         <p class="text-gray-600 mb-4">Baixe todos os dados em um arquivo JSON.</p>
+                         <button onclick="fazerBackup()" class="w-full bg-verde-profundo text-white py-3 rounded-lg hover:bg-gray-700">Baixar Backup</button>
+                     </div>
+                     <div class="border rounded-lg p-6">
+                         <h3 class="text-lg font-medium mb-4">Restaurar Backup</h3>
+                         <p class="text-gray-600 mb-4">Carregue um arquivo JSON para restaurar.</p>
+                         <input type="file" id="arquivo-backup" accept=".json" class="w-full mb-3 p-2 border rounded-lg">
+                         <button onclick="restaurarBackup()" class="w-full bg-dourado text-verde-profundo py-3 rounded-lg hover:bg-dourado-darker">Restaurar</button>
+                     </div>
+                 </div>
+            </div>`;
+        }
+
+        function limparFormulario() {
+            document.getElementById('paciente-nome').value = '';
+            document.getElementById('data-pedido').value = new Date().toISOString().split('T')[0];
+            document.getElementById('observacoes-pedido').value = '';
+            examesSelecionados = [];
+            atualizarExamesSelecionados();
+        }
+
+        function adicionarExame() {
+            const exameId = document.getElementById('exame-select').value;
+            if(!exameId) return;
+            const exame = exames.find(e => e.id === exameId);
+            if(exame && !examesSelecionados.find(e => e.id === exameId)) {
+                examesSelecionados.push(exame);
+                atualizarExamesSelecionados();
+            } else { alert('Exame já adicionado.'); }
+        }
+        
+        function removerExameSelecionado(id) {
+            examesSelecionados = examesSelecionados.filter(exame => exame.id !== id);
+            atualizarExamesSelecionados();
+        }
+
+        function atualizarExamesSelecionados() {
+            const container = document.getElementById('exames-selecionados');
+            container.innerHTML = '';
+            if (examesSelecionados.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-4">Nenhum exame adicionado.</p>';
+                return;
+            }
+            examesSelecionados.sort((a,b) => a.nome.localeCompare(b.nome)).forEach(exame => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center justify-between p-3 bg-gray-50 border rounded-lg';
+                div.innerHTML = `<p class="font-medium">${exame.nome}</p> <button onclick="removerExameSelecionado('${exame.id}')" class="text-red-500 font-bold p-1 rounded-full hover:bg-red-100">✖</button>`;
+                container.appendChild(div);
+            });
+        }
+        
+        function imprimirPedido() {
+            const dataPedidoInput = document.getElementById('data-pedido').value;
+            if (!dataPedidoInput) {
+                alert("Por favor, selecione uma data para o pedido.");
+                return;
+            }
+            const dataFormatada = new Date(dataPedidoInput + 'T00:00:00').toLocaleDateString('pt-BR');
+            const medico = medicos.find(m => m.id === document.getElementById('medico-select').value);
+            const paciente = document.getElementById('paciente-nome').value;
+            const validade = document.getElementById('validade-pedido').value;
+            const observacoes = document.getElementById('observacoes-pedido').value;
+
+            if (!paciente || !medico) {
+                alert("Por favor, preencha o nome do Paciente e selecione o Médico.");
+                return;
+            }
+
+            const printHTML = `
+                <html>
+                <head>
+                    <title>Pedido de Exame - ${paciente}</title>
+                    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+                    <style>
+                        body { font-family: 'Inter', sans-serif; margin: 0; color: #1F2937; position: relative; height: 100%; }
+                        @page { 
+                            size: A4; 
+                            margin: 2cm;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <header style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px;">
+                        ${logoUrl ? `<img src="${logoUrl}" style="max-height: 80px; max-width: 250px; object-fit: contain;">` : '<div></div>'}
+                        <div style="text-align: right; font-size: 0.75rem;">
+                            <h1 style="font-size: 1.25rem; font-weight: bold; color: rgb(1, 52, 37); margin:0;">${clinicaInfo.nome || ''}</h1>
+                            <p style="margin:0;">${clinicaInfo.end1 || ''}</p>
+                            <p style="margin:0;">${clinicaInfo.end2 || ''}</p>
+                            <p style="margin:0;">Tel: ${clinicaInfo.tel || ''} | Wpp: ${clinicaInfo.wpp || ''}</p>
+                        </div>
+                    </header>
+                    <div style="text-align: right; margin-bottom: 20px;"><p><strong>Data:</strong> ${dataFormatada} | <strong>Validade:</strong> ${validade}</p></div>
+                    <p><strong>Paciente:</strong> ${paciente}</p>
+                    <h3 style="font-size: 1.25rem; font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 5px; margin: 20px 0;">PEDIDO DE EXAME</h3>
+                    <ul style="list-style: none; padding: 0; line-height: 1.8;">
+                        ${examesSelecionados.map(e => `<li>• ${e.nome}</li>`).join('')}
+                    </ul>
+                    ${observacoes ? `<div style="margin-top: 20px; font-style: italic;">${observacoes.replace(/\n/g, '<br>')}</div>` : ''}
+                    <div style="position: absolute; bottom: 2cm; left: 0; right: 0; text-align: center;">
+                        <div style="border-top: 1px solid #333; width: 250px; margin: 20px auto 5px;"></div>
+                        <p style="margin: 0;">${medico?.nome || ''}</p>
+                        <p style="margin: 0;">CRM: ${medico?.crm || ''}</p>
+                    </div>
+                </body>
+                </html>`;
+            
+            const printContainer = document.getElementById('print-container');
+            printContainer.innerHTML = printHTML;
+            window.print();
+        }
+        
+        async function fetchData(collectionName) {
+            const snapshot = await db.collection(collectionName).get();
+            return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        }
+
+        async function carregarDadosIniciais() {
+            try {
+                [medicos, exames, modelos] = await Promise.all([
+                    fetchData('medicos'), fetchData('exames'), fetchData('modelosPedidos')
+                ]);
+                
+                const [clinicaDoc, logoDoc] = await Promise.all([
+                    db.collection("config").doc("clinicaInfo").get(), db.collection("config").doc("logo").get()
+                ]);
+                if (clinicaDoc.exists) clinicaInfo = clinicaDoc.data();
+                if (logoDoc.exists) logoUrl = logoDoc.data().url;
+                
+                popularDropdowns();
+            } catch (error) {
+                console.error("Erro ao carregar dados iniciais:", error);
+                alert("Não foi possível carregar os dados. Verifique a configuração do Firebase e a conexão com a internet.");
+            }
+        }
+        
+        function popularDropdowns() {
+            const medicoSelect = document.getElementById('medico-select');
+            medicoSelect.innerHTML = '<option value="">Selecione o Médico</option>';
+            medicos.sort((a,b)=>a.nome.localeCompare(b.nome)).forEach(m => medicoSelect.innerHTML += `<option value="${m.id}">${m.nome}</option>`);
+
+            const exameSelect = document.getElementById('exame-select');
+            exameSelect.innerHTML = '<option value="">Selecione um Exame</option>';
+            exames.sort((a, b) => a.nome.localeCompare(b.nome)).forEach(e => exameSelect.innerHTML += `<option value="${e.id}">${e.nome}</option>`);
+        }
+
+        function openModalForNew(type) {
+            const modalTitle = document.getElementById('modal-title');
+            const modalBody = document.getElementById('modal-body');
+            const saveBtn = document.getElementById('modal-save-btn');
+            
+            if (type === 'medicos') {
+                modalTitle.textContent = 'Novo Médico';
+                modalBody.innerHTML = `
+                    <input type="text" id="modal-medico-nome" placeholder="Nome do Médico" class="w-full p-2 border rounded-lg">
+                    <input type="text" id="modal-medico-crm" placeholder="CRM" class="w-full p-2 border rounded-lg">`;
+                saveBtn.onclick = () => saveOrUpdateItem('medicos');
+            } else if (type === 'exames') {
+                modalTitle.textContent = 'Novo Exame';
+                modalBody.innerHTML = `<input type="text" id="modal-exame-nome" placeholder="Nome do Exame" class="w-full p-2 border rounded-lg">`;
+                saveBtn.onclick = () => saveOrUpdateItem('exames');
+            }
+            document.getElementById('generic-modal').classList.remove('hidden');
+        }
+
+        async function openModalForEdit(type, id) {
+            openModalForNew(type);
+            const item = (type === 'medicos' ? medicos : exames).find(i => i.id === id);
+            
+            if (type === 'medicos') {
+                document.getElementById('modal-title').textContent = 'Editar Médico';
+                document.getElementById('modal-medico-nome').value = item.nome;
+                document.getElementById('modal-medico-crm').value = item.crm;
+                document.getElementById('modal-save-btn').onclick = () => saveOrUpdateItem('medicos', id);
+            } else if (type === 'exames') {
+                document.getElementById('modal-title').textContent = 'Editar Exame';
+                document.getElementById('modal-exame-nome').value = item.nome;
+                document.getElementById('modal-save-btn').onclick = () => saveOrUpdateItem('exames', id);
+            }
+        }
+
+        async function saveOrUpdateItem(type, id = null) {
+            let data = {};
+            if (type === 'medicos') {
+                data = { 
+                    nome: capitalizeWords(document.getElementById('modal-medico-nome').value), 
+                    crm: document.getElementById('modal-medico-crm').value 
+                };
+            } else if (type === 'exames') { 
+                data = { 
+                    nome: capitalizeWords(document.getElementById('modal-exame-nome').value)
+                }; 
+            }
+            if(Object.values(data).some(v => !v.trim())) { alert('Preencha todos os campos.'); return; }
+
+            try {
+                if (id) await db.collection(type).doc(id).update(data); else await db.collection(type).add(data);
+                await carregarDadosIniciais();
+                renderManagementUI(type);
+                closeModal();
+            } catch (error) { console.error("Erro:", error); alert('Erro ao salvar.'); }
+        }
+
+        async function deleteItem(type, id, name) {
+            if (confirm(`Tem certeza que deseja excluir "${name}"?`)) {
+                try {
+                    await db.collection(type).doc(id).delete();
+                    await carregarDadosIniciais();
+                    if (type === 'medicos' || type === 'exames') renderManagementUI(type);
+                    if (type === 'modelosPedidos') renderModelosUI();
+                } catch (error) { console.error("Erro:", error); alert('Erro ao excluir.'); }
+            }
+        }
+        
+        async function carregarListaMedicos() {
+            const lista = document.getElementById('lista-medicos');
+            lista.innerHTML = '';
+            medicos.sort((a,b)=>a.nome.localeCompare(b.nome)).forEach(m => {
+                lista.innerHTML += `
+                    <div class="flex items-center justify-between p-3 border-b hover:bg-gray-50">
+                        <div><p class="font-medium">${m.nome}</p><p class="text-sm text-gray-500">CRM: ${m.crm}</p></div>
+                        <div class="space-x-2">
+                            <button onclick="openModalForEdit('medicos', '${m.id}')" class="text-gray-500 hover:text-dourado">Editar</button>
+                            <button onclick="deleteItem('medicos', '${m.id}', '${m.nome}')" class="text-red-500 hover:text-red-700">Excluir</button>
+                        </div>
+                    </div>`;
+            });
+        }
+        
+        async function carregarListaExames() {
+            const lista = document.getElementById('lista-exames');
+            lista.innerHTML = '';
+            exames.sort((a,b)=>a.nome.localeCompare(b.nome)).forEach(e => {
+                lista.innerHTML += `
+                    <div class="flex items-center justify-between p-3 border-b hover:bg-gray-50">
+                        <p class="font-medium">${e.nome}</p>
+                        <div class="space-x-2">
+                            <button onclick="openModalForEdit('exames', '${e.id}')" class="text-gray-500 hover:text-dourado">Editar</button>
+                            <button onclick="deleteItem('exames', '${e.id}', '${e.nome}')" class="text-red-500 hover:text-red-700">Excluir</button>
+                        </div>
+                    </div>`;
+            });
+        }
+        
+        async function carregarListaModelos() {
+            const container = document.getElementById('lista-modelos');
+            container.innerHTML = '';
+            if (modelos.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center col-span-full">Nenhum modelo salvo.</p>'; return;
+            }
+            modelos.sort((a,b)=>a.nome.localeCompare(b.nome)).forEach(modelo => {
+                container.innerHTML += `
+                    <div class="card p-4 flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold">${modelo.nome}</h4>
+                            <p class="text-sm text-gray-500">${modelo.exames.length} exame(s)</p>
+                        </div>
+                        <div class="flex space-x-2 mt-4">
+                            <button onclick="usarModelo('${modelo.id}')" class="flex-1 bg-dourado text-verde-profundo text-sm py-2 rounded-lg hover:bg-dourado-darker">Usar</button>
+                            <button onclick="deleteItem('modelosPedidos', '${modelo.id}', '${modelo.nome}')" class="p-2 rounded-lg hover:bg-red-100"><svg class="w-4 h-4 text-red-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd"></path></svg></button>
+                        </div>
+                    </div>`;
+            });
+        }
+        
+        async function salvarComoModelo() {
+            if (examesSelecionados.length === 0) { alert('Adicione exames para salvar como modelo.'); return; }
+            const nomeModelo = prompt('Digite um nome para o modelo:');
+            if (!nomeModelo || !nomeModelo.trim()) return;
+            const modelo = {
+                nome: nomeModelo, exames: examesSelecionados.map(e => ({id: e.id, nome: e.nome})),
+                medicoId: document.getElementById('medico-select').value,
+                validade: document.getElementById('validade-pedido').value
+            };
+            try {
+                await db.collection("modelosPedidos").add(modelo);
+                await carregarDadosIniciais();
+                alert('Modelo salvo com sucesso!');
+            } catch (e) { console.error(e); alert('Erro ao salvar modelo.'); }
+        }
+
+        function usarModelo(id) {
+            const modelo = modelos.find(m => m.id === id);
+            if (!modelo) return;
+            limparFormulario();
+            document.getElementById('medico-select').value = modelo.medicoId;
+            document.getElementById('validade-pedido').value = modelo.validade;
+            examesSelecionados = modelo.exames.map(exameModelo => exames.find(e => e.id === exameModelo.id)).filter(Boolean);
+            atualizarExamesSelecionados();
+            showSection('novo-pedido', document.querySelector('.nav-btn'));
+            alert('Modelo carregado! Informe o nome do paciente.');
+        }
+
+        async function loadClinicaInfoToForm() {
+            document.getElementById('clinica-nome').value = clinicaInfo.nome || '';
+            document.getElementById('clinica-end1').value = clinicaInfo.end1 || '';
+            document.getElementById('clinica-end2').value = clinicaInfo.end2 || '';
+            document.getElementById('clinica-tel').value = clinicaInfo.tel || '';
+            document.getElementById('clinica-wpp').value = clinicaInfo.wpp || '';
+        }
+        async function loadLogoToForm() {
+            document.getElementById('logo-url').value = logoUrl || '';
+            const preview = document.getElementById('logo-preview');
+            if (logoUrl) preview.innerHTML = `<img src="${logoUrl}" class="max-h-24 object-contain">`;
+            else preview.innerHTML = `<p class="text-gray-500">Preview do logo</p>`;
+        }
+        async function salvarClinicaInfo() {
+            const info = {
+                nome: document.getElementById('clinica-nome').value, end1: document.getElementById('clinica-end1').value,
+                end2: document.getElementById('clinica-end2').value, tel: document.getElementById('clinica-tel').value,
+                wpp: document.getElementById('clinica-wpp').value
+            };
+            try {
+                await db.collection('config').doc('clinicaInfo').set(info);
+                clinicaInfo = info;
+                alert('Informações salvas!');
+            } catch (e) { alert('Erro ao salvar.'); }
+        }
+        async function salvarLogoUrl() {
+            const url = document.getElementById('logo-url').value;
+            try {
+                await db.collection('config').doc('logo').set({ url });
+                logoUrl = url;
+                loadLogoToForm();
+                alert('Logo salvo!');
+            } catch (e) { alert('Erro ao salvar.'); }
+        }
+        
+        async function fazerBackup() {
+            try {
+                const backupData = {
+                    medicos: await fetchData('medicos'), exames: await fetchData('exames'),
+                    modelosPedidos: await fetchData('modelosPedidos'),
+                    config: { clinicaInfo, logo: { url: logoUrl } }
+                };
+                const json = JSON.stringify(backupData, null, 2);
+                const blob = new Blob([json], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `tricomaster_backup_${new Date().toISOString().slice(0,10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } catch (e) { alert('Erro ao gerar backup.'); }
+        }
+        
+        async function restaurarBackup() {
+            const file = document.getElementById('arquivo-backup').files[0];
+            if (!file) { alert('Selecione um arquivo.'); return; }
+            if (!confirm('ATENÇÃO: Isso substituirá TODOS os dados atuais. Deseja continuar?')) return;
+            
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    const batch = db.batch();
+
+                    const collections = ['medicos', 'exames', 'modelosPedidos'];
+                    for (const coll of collections) {
+                        const snapshot = await db.collection(coll).get();
+                        snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                        if(data[coll]) {
+                            data[coll].forEach(item => {
+                                const { id, ...itemData } = item;
+                                const docRef = id ? db.collection(coll).doc(id) : db.collection(coll).doc();
+                                batch.set(docRef, itemData);
+                            });
+                        }
+                    }
+                    
+                    if (data.config) {
+                        if(data.config.clinicaInfo) batch.set(db.collection('config').doc('clinicaInfo'), data.config.clinicaInfo);
+                        if(data.config.logo) batch.set(db.collection('config').doc('logo'), data.config.logo);
+                    }
+
+                    await batch.commit();
+                    alert('Backup restaurado com sucesso! A página será recarregada.');
+                    location.reload();
+                } catch (error) { console.error(error); alert('Erro ao restaurar backup. Verifique o arquivo.'); }
+            };
+            reader.readAsText(file);
+        }
+
+        function capitalizeWords(str) {
+            if (!str) return '';
+            return str.replace(/\b(\w)/g, char => char.toUpperCase());
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await carregarDadosIniciais();
+            showSection('novo-pedido', document.querySelector('.nav-btn'));
+            document.getElementById('data-pedido').value = new Date().toISOString().split('T')[0];
+
+            document.getElementById('paciente-nome').addEventListener('input', function(e) {
+                const start = e.target.selectionStart;
+                const end = e.target.selectionEnd;
+                e.target.value = capitalizeWords(e.target.value);
+                e.target.setSelectionRange(start, end);
+            });
+        });
+    </script>
+</body>
+</html>
